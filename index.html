@@ -23,6 +23,12 @@ html.dragging { cursor: grabbing; }
 .title { font-size: 11px; letter-spacing: 0.22em; text-transform: lowercase; opacity: 0.55; }
 .title em { color: #b07830; font-style: normal; opacity: 1; }
 .hint { font-size: 9px; letter-spacing: 0.18em; text-transform: lowercase; opacity: 0.3; }
+
+@media (max-width: 768px) {
+  .frame { padding: 16px 20px; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .title { font-size: 14px; }
+  .hint { font-size: 11px; }
+}
 #hero { position: fixed; inset: 0; overflow: hidden; }
 #images { position: absolute; inset: 0; }
 .item { position: absolute; top: 0; left: 0; will-change: transform; }
@@ -147,7 +153,8 @@ class InfiniteGrid {
     this.observer.disconnect();
     this.items = [];
 
-    const W = window.innerWidth;
+    // On smaller screens, enforce a minimum virtual width so items don't become microscopic
+    const W = Math.max(window.innerWidth, 800);
     // Scale factor: fit original layout into window width
     const scaleX = W / this.originalSize.w;
     const scaleY = scaleX; // uniform scale
@@ -294,8 +301,8 @@ class InfiniteGrid {
   onTouchMove(e) {
     e.preventDefault();
     const t = e.touches[0];
-    this.scroll.target.x = this.drag.scrollX + (t.clientX - this.drag.startX);
-    this.scroll.target.y = this.drag.scrollY + (t.clientY - this.drag.startY);
+    this.scroll.target.x = this.drag.scrollX + (t.clientX - this.drag.startX) * 1.5;
+    this.scroll.target.y = this.drag.scrollY + (t.clientY - this.drag.startY) * 1.5;
   }
 
   render() {
