@@ -362,10 +362,14 @@ async function createShareLink() {
       compressed.push({ src: await compressImage(SOURCES[i].src), caption: SOURCES[i].caption || '' });
     }
     btn.textContent = 'creating link…';
+    btn.textContent = 'saving theme…';
+    var bgImgRaw = document.documentElement.style.getPropertyValue('--bg-img');
+    var bgImgSrc = bgImgRaw ? bgImgRaw.replace(/^url\(["']?/, '').replace(/["']?\)$/, '') : null;
+    var compressedBgImg = bgImgSrc ? await compressImage(bgImgSrc) : null;
     var dbRes = await fetch(SB_URL + '/rest/v1/walls', {
       method: 'POST',
       headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-      body: JSON.stringify({ id: wallId, sources: compressed })
+      body: JSON.stringify({ id: wallId, sources: compressed, bg_color: bgColor, fg_color: fgColor, bg_img: compressedBgImg })
     });
     if (!dbRes.ok) {
       var errText = await dbRes.text();
@@ -578,14 +582,18 @@ window.addEventListener('load', async function() {
   var wallId = new URLSearchParams(location.search).get('wall');
   if (wallId) {
     try {
-      var res = await fetch(SB_URL + '/rest/v1/walls?id=eq.' + encodeURIComponent(wallId) + '&select=sources', {
+      var res = await fetch(SB_URL + '/rest/v1/walls?id=eq.' + encodeURIComponent(wallId) + '&select=sources,bg_color,fg_color,bg_img', {
         headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
       });
       var rows = await res.json();
       if (rows && rows[0] && Array.isArray(rows[0].sources) && rows[0].sources.length === 9) {
-        for (var i = 0; i < 9; i++) SOURCES[i] = rows[0].sources[i];
+        var row = rows[0];
+        for (var i = 0; i < 9; i++) SOURCES[i] = row.sources[i];
         SOURCES.length = 9;
         try { localStorage.setItem('photodump_sources', JSON.stringify(SOURCES)); } catch(e) {}
+        if (row.bg_color) { setBg(row.bg_color); try { document.getElementById('bg-pick').value = row.bg_color; } catch(e) {} }
+        if (row.fg_color) { setFg(row.fg_color); try { document.getElementById('text-pick').value = row.fg_color; } catch(e) {} }
+        if (row.bg_img) { document.documentElement.style.setProperty('--bg-img', 'url("' + row.bg_img + '")'); }
       }
     } catch(e) { console.error('Wall load error:', e); }
   }
