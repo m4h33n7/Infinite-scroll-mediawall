@@ -30,7 +30,7 @@ html.dragging{cursor:grabbing}
 .item-wrapper{will-change:transform}
 .item-image{overflow:hidden;position:relative}
 .item-image::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 50%,rgba(13,13,13,.5) 100%);pointer-events:none}
-.item-image img{width:100%;height:100%;object-fit:cover;display:block;filter:blur(22px);will-change:transform}
+.item-image img{width:100%;height:100%;object-fit:cover;display:block;will-change:transform}
 
 .item small{display:block;font-size:8px;line-height:1.5;margin-top:10px;color:var(--fg);opacity:0;letter-spacing:.12em;text-transform:uppercase;transition:opacity .6s ease}
 .item small.visible{opacity:.5}
@@ -93,22 +93,12 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
 <div id="add-modal" class="modal-backdrop" onclick="closeAdd(event)">
   <div class="modal-box" onclick="event.stopPropagation()">
     <button class="modal-close" onclick="closeAdd()">×</button>
-    <h2>add to the wall</h2>
-    <div class="btn-tabs">
-      <button class="btn-tab active" onclick="switchTab('photo',this)">photo</button>
-      <button class="btn-tab" onclick="switchTab('text',this)">text</button>
-    </div>
-    <div id="tab-photo">
-      <label class="field">file</label>
-      <input type="file" id="file-input" accept="image/*">
-      <label class="field">caption (optional)</label>
-      <input type="text" id="photo-caption" placeholder="a little note...">
-    </div>
-    <div id="tab-text" style="display:none">
-      <label class="field">text</label>
-      <textarea id="text-content" placeholder="write something..."></textarea>
-    </div>
-    <button class="btn-submit" onclick="addItem()">add to wall</button>
+    <h2>replace the wall</h2>
+    <p style="font-size:11px;opacity:.45;margin-bottom:16px;line-height:1.6;">select exactly 9 photos — they will replace the current wall</p>
+    <label class="field">photos</label>
+    <input type="file" id="file-input" accept="image/*" multiple onchange="onFilesChange(this)">
+    <div id="file-counter" style="font-size:11px;opacity:.45;margin-top:8px;margin-bottom:16px;">0 / 9 selected</div>
+    <button class="btn-submit" id="btn-submit-add" onclick="addItem()" disabled style="opacity:.35;cursor:not-allowed;">replace wall</button>
   </div>
 </div>
 
@@ -139,7 +129,7 @@ const DATA = [
 const ORIGINAL = { w: 1522, h: 1238 };
 const CANONICAL = 'https://m4h33n7.github.io/Infinite-scroll-mediawall/';
 
-var bgColor = '#0d0d0d', fgColor = '#e8e4da', activeTab = 'photo', grid = null;
+var bgColor = '#0d0d0d', fgColor = '#e8e4da', grid = null;
 
 function setBg(v) {
   bgColor = v;
@@ -151,34 +141,43 @@ function setFg(v) {
 }
 function openAdd()  { document.getElementById('add-modal').classList.add('open'); }
 function closeAdd(e){ if (e && e.target !== document.getElementById('add-modal')) return; document.getElementById('add-modal').classList.remove('open'); }
-function switchTab(tab, btn) {
-  activeTab = tab;
-  document.getElementById('tab-photo').style.display = tab === 'photo' ? '' : 'none';
-  document.getElementById('tab-text').style.display  = tab === 'text'  ? '' : 'none';
-  document.querySelectorAll('.btn-tab').forEach(function(b){ b.classList.remove('active'); });
-  btn.classList.add('active');
+function onFilesChange(input) {
+  var count = input.files ? input.files.length : 0;
+  var counter = document.getElementById('file-counter');
+  var btn = document.getElementById('btn-submit-add');
+  counter.textContent = count + ' / 9 selected';
+  counter.style.color = count === 9 ? 'var(--fg)' : '';
+  counter.style.opacity = count === 9 ? '0.8' : '0.45';
+  if (count === 9) {
+    btn.disabled = false; btn.style.opacity = '1'; btn.style.cursor = 'pointer';
+  } else {
+    btn.disabled = true; btn.style.opacity = '0.35'; btn.style.cursor = 'not-allowed';
+  }
 }
 function addItem() {
-  if (activeTab === 'photo') {
-    var fi = document.getElementById('file-input'), file = fi.files && fi.files[0];
-    if (!file) return;
-    var cap = document.getElementById('photo-caption').value.trim() || '';
+  var fi = document.getElementById('file-input');
+  if (!fi.files || fi.files.length !== 9) return;
+  var files = Array.from(fi.files);
+  var results = new Array(9);
+  var loaded = 0;
+  files.forEach(function(file, i) {
     var r = new FileReader();
     r.onload = function(e) {
-      SOURCES.push({ src: e.target.result, caption: cap });
-      if (grid) grid.onResize();
-      fi.value = ''; document.getElementById('photo-caption').value = '';
-      document.getElementById('add-modal').classList.remove('open');
+      results[i] = { src: e.target.result, caption: '' };
+      loaded++;
+      if (loaded === 9) {
+        for (var j = 0; j < 9; j++) SOURCES[j] = results[j];
+        SOURCES.length = 9;
+        if (grid) grid.onResize();
+        fi.value = '';
+        document.getElementById('file-counter').textContent = '0 / 9 selected';
+        var btn = document.getElementById('btn-submit-add');
+        btn.disabled = true; btn.style.opacity = '0.35'; btn.style.cursor = 'not-allowed';
+        document.getElementById('add-modal').classList.remove('open');
+      }
     };
     r.readAsDataURL(file);
-  } else {
-    var txt = document.getElementById('text-content').value.trim();
-    if (!txt) return;
-    SOURCES.push({ src: null, caption: txt, isText: true });
-    if (grid) grid.onResize();
-    document.getElementById('text-content').value = '';
-    document.getElementById('add-modal').classList.remove('open');
-  }
+  });
 }
 async function sharePage() {
   var url = location.protocol === 'file:' ? CANONICAL : (location.origin + location.pathname);
@@ -348,7 +347,7 @@ class InfiniteGrid {
       var fy = item.y + scrollY + item.extraY + py;
       item.el.style.transform = 'translate(' + fx + 'px,' + fy + 'px)';
       if (item.img) {
-        var sc = 1.5 + 0.2 * this.mouse.press.c * item.ease;
+        var sc = 1.0 + 0.08 * this.mouse.press.c * item.ease;
         item.img.style.transform = 'scale(' + sc + ') translate(' + (-this.mouse.x.c * item.ease * 10) + '%,' + (-this.mouse.y.c * item.ease * 10) + '%)';
       }
     });
