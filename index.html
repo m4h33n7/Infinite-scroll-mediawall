@@ -53,7 +53,7 @@ input[type=color]::-webkit-color-swatch{border:1.5px solid rgba(255,255,255,.2);
 /* Modal */
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:300;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
 .modal-backdrop.open{opacity:1;pointer-events:all}
-.modal-box{background:#1a1a1a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:28px 24px;width:min(400px,90vw);position:relative;cursor:default}
+.modal-box{background:#1a1a1a;border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:28px 24px;width:min(400px,90vw);position:relative;cursor:default;max-height:88vh;overflow-y:auto}
 .modal-box h2{font-size:11px;letter-spacing:.2em;text-transform:lowercase;opacity:.5;margin-bottom:18px}
 .modal-close{position:absolute;top:14px;right:16px;background:none;border:none;cursor:pointer;font-size:17px;color:var(--fg);opacity:.3;line-height:1}
 .modal-close:hover{opacity:.8}
@@ -69,7 +69,7 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
 .btn-tab.active{opacity:1;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.4)}
 @media(max-width:600px){#controls{gap:7px;padding:7px 14px}.ctrl-btn{font-size:9px}.ctrl-sep{display:none}}
 
-.caption-list{max-height:260px;overflow-y:auto;margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.caption-list{max-height:300px;overflow-y:auto;margin-top:14px;display:flex;flex-direction:column;gap:10px}
 .caption-row{display:flex;align-items:center;gap:10px}
 .caption-thumb{width:44px;height:36px;object-fit:cover;border-radius:3px;flex-shrink:0;opacity:.85}
 .caption-row input[type=text]{margin:0;flex:1}
@@ -80,6 +80,14 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
 .share-menu button{display:block;width:100%;background:none;border:none;padding:8px 12px;font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:lowercase;color:var(--fg);cursor:pointer;text-align:left;border-radius:6px;opacity:.7;transition:opacity .15s,background .15s;white-space:nowrap}
 .share-menu button:hover{opacity:1;background:rgba(255,255,255,.08)}
 .share-menu .menu-hint{font-size:9px;opacity:.3;padding:4px 12px 2px;letter-spacing:.1em;text-transform:lowercase}
+
+.btn-add-photos{display:block;width:100%;background:rgba(255,255,255,.07);border:1px dashed rgba(255,255,255,.18);border-radius:6px;padding:10px;font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:lowercase;color:var(--fg);cursor:pointer;margin-bottom:10px;transition:background .15s}
+.btn-add-photos:hover{background:rgba(255,255,255,.12)}
+.thumb-grid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.thumb-item{position:relative;flex-shrink:0;width:60px;height:50px}
+.thumb-item img{width:60px;height:50px;object-fit:cover;border-radius:4px;display:block}
+.thumb-remove{position:absolute;top:-5px;right:-5px;width:17px;height:17px;border-radius:50%;background:rgba(20,20,20,.92);border:1px solid rgba(255,255,255,.25);color:var(--fg);font-size:11px;line-height:15px;text-align:center;cursor:pointer;padding:0;font-family:sans-serif;z-index:1}
+.upload-status{font-size:11px;margin-bottom:8px;min-height:14px;letter-spacing:.05em;opacity:.6}
 </style>
 </head>
 <body>
