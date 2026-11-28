@@ -520,7 +520,7 @@ class InfiniteGrid {
     this.scroll.current.x = this.scroll.target.x = this.scroll.last.x = -this.winW * .1;
     this.scroll.current.y = this.scroll.target.y = this.scroll.last.y = -this.winH * .1;
   }
-  onWheel(e) { e.preventDefault(); this.scroll.target.x -= e.deltaX * .4; this.scroll.target.y -= e.deltaY * .4; }
+  onWheel(e) { if (e.target.closest('.modal-box,.modal-backdrop')) return; e.preventDefault(); this.scroll.target.x -= e.deltaX * .4; this.scroll.target.y -= e.deltaY * .4; }
   onMouseDown(e) {
     if (e.target.closest('#controls,.modal-backdrop,button,input,textarea')) return;
     this.isDragging = true; document.documentElement.classList.add('dragging');
