@@ -326,18 +326,24 @@ async function shareLink() {
     try { await navigator.clipboard.writeText(url); var o = btn.textContent; btn.textContent = 'copied!'; setTimeout(function(){ btn.textContent = o; }, 1800); } catch(e) {}
   }
 }
+function makeUUID() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random()*16|0; return (c==='x'?r:(r&0x3|0x8)).toString(16);
+  });
+}
 function compressImage(src) {
   return new Promise(function(resolve) {
     if (!src || !src.startsWith('data:')) { resolve(src); return; }
     var img = new Image();
     img.onload = function() {
-      var maxW = 1200;
+      var maxW = 900;
       var w = Math.min(img.naturalWidth, maxW);
       var h = Math.round(img.naturalHeight * w / img.naturalWidth);
       var canvas = document.createElement('canvas');
       canvas.width = w; canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-      resolve(canvas.toDataURL('image/jpeg', 0.78));
+      resolve(canvas.toDataURL('image/jpeg', 0.72));
     };
     img.onerror = function() { resolve(src); };
     img.src = src;
@@ -349,7 +355,7 @@ async function createShareLink() {
   var origText = btn.textContent;
   btn.disabled = true;
   try {
-    var wallId = crypto.randomUUID();
+    var wallId = makeUUID();
     var compressed = [];
     for (var i = 0; i < SOURCES.length; i++) {
       btn.textContent = 'saving ' + (i+1) + '/9…';
@@ -358,10 +364,13 @@ async function createShareLink() {
     btn.textContent = 'creating link…';
     var dbRes = await fetch(SB_URL + '/rest/v1/walls', {
       method: 'POST',
-      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
       body: JSON.stringify({ id: wallId, sources: compressed })
     });
-    if (!dbRes.ok) throw new Error('db ' + dbRes.status + ': ' + (await dbRes.text()));
+    if (!dbRes.ok) {
+      var errText = await dbRes.text();
+      throw new Error('HTTP ' + dbRes.status + ' — ' + errText.slice(0, 120));
+    }
     var shareUrl = CANONICAL + '?wall=' + wallId;
     if (navigator.share) {
       await navigator.share({ title: 'my photodump', url: shareUrl });
@@ -372,9 +381,10 @@ async function createShareLink() {
       return;
     }
   } catch(e) {
+    var msg = (e.message || String(e)).slice(0, 60);
+    btn.textContent = msg;
     console.error('Share link error:', e);
-    btn.textContent = 'failed — see console';
-    setTimeout(function(){ btn.textContent = origText; btn.disabled = false; }, 3000);
+    setTimeout(function(){ btn.textContent = origText; btn.disabled = false; }, 5000);
     return;
   }
   btn.textContent = origText;
@@ -526,7 +536,7 @@ class InfiniteGrid {
     this.drag.scrollX = this.scroll.target.x; this.drag.scrollY = this.scroll.target.y;
     this.mouse.press.t = 1;
   }
-  onTouchMove(e) { e.preventDefault(); var t = e.touches[0]; this.scroll.target.x = this.drag.scrollX + (t.clientX - this.drag.startX); this.scroll.target.y = this.drag.scrollY + (t.clientY - this.drag.startY); }
+  onTouchMove(e) { if (e.target.closest('.modal-box,.modal-backdrop')) return; e.preventDefault(); var t = e.touches[0]; this.scroll.target.x = this.drag.scrollX + (t.clientX - this.drag.startX); this.scroll.target.y = this.drag.scrollY + (t.clientY - this.drag.startY); }
   render() {
     var ease = this.scroll.ease;
     this.scroll.current.x += (this.scroll.target.x - this.scroll.current.x) * ease;
