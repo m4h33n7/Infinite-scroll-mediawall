@@ -99,6 +99,8 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
   <label class="ctrl-label">bg <input type="color" id="bg-pick" value="#0d0d0d" oninput="setBg(this.value)"></label>
   <label class="ctrl-label">text <input type="color" id="text-pick" value="#e8e4da" oninput="setFg(this.value)"></label>
   <span class="ctrl-sep">|</span>
+  <span class="ctrl-sep">|</span>
+  <label class="ctrl-btn" style="cursor:pointer" title="set background photo">bg photo<input type="file" accept="image/*" style="display:none" onchange="setBgPhoto(this)"></label>
   <div class="share-wrap">
     <button class="ctrl-btn" id="share-btn" onclick="toggleShareMenu(event)">↗ share</button>
     <div id="share-menu" class="share-menu">
@@ -114,10 +116,10 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
   <div class="modal-box" onclick="event.stopPropagation()">
     <button class="modal-close" onclick="closeAdd()">×</button>
     <h2>replace the wall</h2>
-    <p style="font-size:11px;opacity:.45;margin-bottom:16px;line-height:1.6;">select exactly 9 photos — they will replace the current wall</p>
-    <label class="field">photos</label>
-    <input type="file" id="file-input" accept="image/*" multiple onchange="onFilesChange(this)">
-    <div id="file-counter" style="font-size:11px;opacity:.45;margin-top:8px;">0 / 9 selected</div>
+    <input type="file" id="file-input" accept="image/*" multiple style="display:none" onchange="onFilesChange(this)">
+    <button class="btn-add-photos" onclick="document.getElementById('file-input').value='';document.getElementById('file-input').click()">+ choose photos</button>
+    <div id="thumb-grid" class="thumb-grid"></div>
+    <div id="upload-status" class="upload-status">select exactly 9 photos</div>
     <div id="caption-list" class="caption-list" style="display:none"></div>
     <button class="btn-submit" id="btn-submit-add" onclick="addItem()" disabled style="opacity:.35;cursor:not-allowed;">replace wall</button>
   </div>
@@ -153,21 +155,6 @@ const SB_URL = 'https://tycqhltmawcngaecwbaa.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5Y3FobHRtYXdjbmdhZWN3YmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODI0MTYsImV4cCI6MjExMTQ1ODQxNn0.fr1MIY2QjqPZpCKHDuoEe0kQzukOw_cd0L5cWNsbsL0';
 
 // If ?wall=<uuid> in URL, fetch that wall's sources from Supabase before grid init
-(async function loadWallFromURL() {
-  var wallId = new URLSearchParams(location.search).get('wall');
-  if (!wallId) return;
-  try {
-    var res = await fetch(SB_URL + '/rest/v1/walls?id=eq.' + encodeURIComponent(wallId) + '&select=sources', {
-      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
-    });
-    var rows = await res.json();
-    if (rows && rows[0] && Array.isArray(rows[0].sources) && rows[0].sources.length === 9) {
-      for (var i = 0; i < 9; i++) SOURCES[i] = rows[0].sources[i];
-      SOURCES.length = 9;
-    }
-  } catch(e) {}
-})();
-
 (function() {
   try {
     var saved = localStorage.getItem('photodump_sources');
@@ -182,20 +169,17 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 })();
 
 var bgColor = '#0d0d0d', fgColor = '#e8e4da', grid = null;
+var pendingFiles = [];
 
 function hexLum(hex) {
   var r=parseInt(hex.slice(1,3),16)/255, g=parseInt(hex.slice(3,5),16)/255, b=parseInt(hex.slice(5,7),16)/255;
-  var lin = function(c){ return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4); };
+  var lin=function(c){return c<=0.03928?c/12.92:Math.pow((c+0.055)/1.055,2.4);};
   return 0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);
 }
-function contrastRatio(a, b) {
-  var la=hexLum(a), lb=hexLum(b);
-  return (Math.max(la,lb)+0.05)/(Math.min(la,lb)+0.05);
-}
+function contrastRatio(a,b){var la=hexLum(a),lb=hexLum(b);return(Math.max(la,lb)+0.05)/(Math.min(la,lb)+0.05);}
 function setBg(v) {
   bgColor = v;
   document.documentElement.style.setProperty('--bg', v);
-  // Auto-flip text if contrast drops below 4.5 (WCAG AA)
   if (contrastRatio(v, fgColor) < 4.5) {
     var newFg = hexLum(v) > 0.3 ? '#1a1a1a' : '#e8e4da';
     setFg(newFg);
@@ -206,20 +190,66 @@ function setFg(v) {
   fgColor = v;
   document.documentElement.style.setProperty('--fg', v);
 }
-function openAdd()  { document.getElementById('add-modal').classList.add('open'); }
-function closeAdd(e){ if (e && e.target !== document.getElementById('add-modal')) return; document.getElementById('add-modal').classList.remove('open'); }
+function setBgPhoto(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  var r = new FileReader();
+  r.onload = function(e) { document.documentElement.style.setProperty('--bg-img', 'url("' + e.target.result + '")'); };
+  r.readAsDataURL(file);
+}
+function openAdd() {
+  pendingFiles = [];
+  renderPending();
+  document.getElementById('add-modal').classList.add('open');
+}
+function closeAdd(e) {
+  if (e && e.target !== document.getElementById('add-modal')) return;
+  document.getElementById('add-modal').classList.remove('open');
+}
 function onFilesChange(input) {
-  var count = input.files ? input.files.length : 0;
-  var counter = document.getElementById('file-counter');
-  var btn = document.getElementById('btn-submit-add');
+  pendingFiles = pendingFiles.concat(Array.from(input.files || []));
+  renderPending();
+}
+function removePendingFile(i) {
+  pendingFiles.splice(i, 1);
+  renderPending();
+}
+function renderPending() {
+  var count = pendingFiles.length;
+  var thumbGrid = document.getElementById('thumb-grid');
+  var status = document.getElementById('upload-status');
   var list = document.getElementById('caption-list');
-  counter.textContent = count + ' / 9 selected';
-  counter.style.color = count === 9 ? 'var(--fg)' : '';
-  counter.style.opacity = count === 9 ? '0.8' : '0.45';
+  var btn = document.getElementById('btn-submit-add');
+  thumbGrid.innerHTML = '';
+  pendingFiles.forEach(function(file, i) {
+    var item = document.createElement('div');
+    item.className = 'thumb-item';
+    var img = document.createElement('img');
+    img.src = URL.createObjectURL(file);
+    var rmBtn = document.createElement('button');
+    rmBtn.className = 'thumb-remove';
+    rmBtn.textContent = '×';
+    rmBtn.onclick = (function(idx){ return function(e){ e.stopPropagation(); removePendingFile(idx); }; })(i);
+    item.appendChild(img); item.appendChild(rmBtn);
+    thumbGrid.appendChild(item);
+  });
+  if (count === 0) {
+    status.textContent = 'select exactly 9 photos';
+    status.style.opacity = '0.35'; status.style.color = '';
+  } else if (count < 9) {
+    status.textContent = 'you selected ' + count + ' — need ' + (9 - count) + ' more';
+    status.style.opacity = '0.75'; status.style.color = '#e8a44a';
+  } else if (count > 9) {
+    status.textContent = 'you selected ' + count + ' — remove ' + (count - 9) + ' to continue';
+    status.style.opacity = '0.75'; status.style.color = '#e8a44a';
+  } else {
+    status.textContent = '9 selected — add captions below (optional)';
+    status.style.opacity = '0.6'; status.style.color = '';
+  }
   if (count === 9) {
     list.style.display = '';
     list.innerHTML = '';
-    Array.from(input.files).forEach(function(file, i) {
+    pendingFiles.forEach(function(file, i) {
       var row = document.createElement('div');
       row.className = 'caption-row';
       var thumb = document.createElement('img');
@@ -229,8 +259,7 @@ function onFilesChange(input) {
       inp.type = 'text';
       inp.id = 'cap-' + i;
       inp.placeholder = 'caption ' + (i + 1) + ' (optional)';
-      row.appendChild(thumb);
-      row.appendChild(inp);
+      row.appendChild(thumb); row.appendChild(inp);
       list.appendChild(row);
     });
     btn.disabled = false; btn.style.opacity = '1'; btn.style.cursor = 'pointer';
@@ -241,9 +270,8 @@ function onFilesChange(input) {
   }
 }
 function addItem() {
-  var fi = document.getElementById('file-input');
-  if (!fi.files || fi.files.length !== 9) return;
-  var files = Array.from(fi.files);
+  if (pendingFiles.length !== 9) return;
+  var files = pendingFiles.slice();
   var captions = Array.from({length:9}, function(_, i) {
     var el = document.getElementById('cap-' + i);
     return el ? el.value.trim() : '';
@@ -259,13 +287,13 @@ function addItem() {
         for (var j = 0; j < 9; j++) SOURCES[j] = results[j];
         SOURCES.length = 9;
         if (grid) grid.onResize();
-        try { localStorage.setItem('photodump_sources', JSON.stringify(SOURCES)); } catch(e) {}
-        fi.value = '';
-        document.getElementById('file-counter').textContent = '0 / 9 selected';
+        try { localStorage.setItem('photodump_sources', JSON.stringify(SOURCES)); } catch(e2) {}
+        pendingFiles = [];
+        document.getElementById('thumb-grid').innerHTML = '';
         document.getElementById('caption-list').style.display = 'none';
         document.getElementById('caption-list').innerHTML = '';
-        var btn = document.getElementById('btn-submit-add');
-        btn.disabled = true; btn.style.opacity = '0.35'; btn.style.cursor = 'not-allowed';
+        var sbtn = document.getElementById('btn-submit-add');
+        sbtn.disabled = true; sbtn.style.opacity = '0.35'; sbtn.style.cursor = 'not-allowed';
         document.getElementById('add-modal').classList.remove('open');
       }
     };
@@ -316,7 +344,7 @@ async function createShareLink() {
         var path = wallId + '/photo-' + i + '.' + ext;
         var upRes = await fetch(SB_URL + '/storage/v1/object/walls/' + path, {
           method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': mime },
+          headers: { 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': mime, 'x-upsert': 'true' },
           body: blob
         });
         if (!upRes.ok) throw new Error('upload failed: ' + (await upRes.text()));
@@ -345,7 +373,7 @@ async function createShareLink() {
     }
   } catch(e) {
     console.error(e);
-    btn.textContent = 'error :(';
+    btn.textContent = 'failed';  console.error('Share link error:', e);
     setTimeout(function(){ btn.textContent = origText; btn.disabled = false; }, 2500);
     return;
   }
@@ -536,7 +564,21 @@ class InfiniteGrid {
   }
 }
 
-window.addEventListener('load', function() {
+window.addEventListener('load', async function() {
+  var wallId = new URLSearchParams(location.search).get('wall');
+  if (wallId) {
+    try {
+      var res = await fetch(SB_URL + '/rest/v1/walls?id=eq.' + encodeURIComponent(wallId) + '&select=sources', {
+        headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+      });
+      var rows = await res.json();
+      if (rows && rows[0] && Array.isArray(rows[0].sources) && rows[0].sources.length === 9) {
+        for (var i = 0; i < 9; i++) SOURCES[i] = rows[0].sources[i];
+        SOURCES.length = 9;
+        try { localStorage.setItem('photodump_sources', JSON.stringify(SOURCES)); } catch(e) {}
+      }
+    } catch(e) { console.error('Wall load error:', e); }
+  }
   grid = new InfiniteGrid({ el: document.querySelector('#images'), sources: SOURCES, data: DATA, originalSize: ORIGINAL });
 });
 </script>
