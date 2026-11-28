@@ -102,7 +102,8 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
   <div class="share-wrap">
     <button class="ctrl-btn" id="share-btn" onclick="toggleShareMenu(event)">↗ share</button>
     <div id="share-menu" class="share-menu">
-      <button onclick="downloadPage()" style="font-weight:600;opacity:1">↓ save & share file</button>
+      <button id="btn-create-link" onclick="createShareLink()" style="font-weight:600;opacity:1">☁ create share link</button>
+      <button onclick="downloadPage()">↓ save as file</button>
       <div class="menu-hint" style="padding:3px 12px 4px;border-top:1px solid rgba(255,255,255,.07);margin-top:3px">sends default wall only:</div>
       <button onclick="shareLink()">↗ share link</button>
     </div>
@@ -148,6 +149,24 @@ const DATA = [
 ];
 const ORIGINAL = { w: 1522, h: 1238 };
 const CANONICAL = 'https://m4h33n7.github.io/Infinite-scroll-mediawall/';
+const SB_URL = 'https://tycqhltmawcngaecwbaa.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR5Y3FobHRtYXdjbmdhZWN3YmFhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODI0MTYsImV4cCI6MjExMTQ1ODQxNn0.fr1MIY2QjqPZpCKHDuoEe0kQzukOw_cd0L5cWNsbsL0';
+
+// If ?wall=<uuid> in URL, fetch that wall's sources from Supabase before grid init
+(async function loadWallFromURL() {
+  var wallId = new URLSearchParams(location.search).get('wall');
+  if (!wallId) return;
+  try {
+    var res = await fetch(SB_URL + '/rest/v1/walls?id=eq.' + encodeURIComponent(wallId) + '&select=sources', {
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+    });
+    var rows = await res.json();
+    if (rows && rows[0] && Array.isArray(rows[0].sources) && rows[0].sources.length === 9) {
+      for (var i = 0; i < 9; i++) SOURCES[i] = rows[0].sources[i];
+      SOURCES.length = 9;
+    }
+  } catch(e) {}
+})();
 
 (function() {
   try {
@@ -270,6 +289,68 @@ async function shareLink() {
   else {
     try { await navigator.clipboard.writeText(url); var o = btn.textContent; btn.textContent = 'copied!'; setTimeout(function(){ btn.textContent = o; }, 1800); } catch(e) {}
   }
+}
+async function createShareLink() {
+  document.getElementById('share-menu').classList.remove('open');
+  var btn = document.getElementById('share-btn');
+  var origText = btn.textContent;
+  btn.textContent = 'uploading…';
+  btn.disabled = true;
+  try {
+    var wallId = crypto.randomUUID();
+    var uploadedSources = [];
+    for (var i = 0; i < SOURCES.length; i++) {
+      var src = SOURCES[i].src;
+      var caption = SOURCES[i].caption || '';
+      var photoUrl = src;
+      // Upload to storage if it's a local base64 image
+      if (src && src.startsWith('data:')) {
+        btn.textContent = 'uploading ' + (i+1) + '/9…';
+        var mime = src.split(';')[0].split(':')[1];
+        var b64 = src.split(',')[1];
+        var binary = atob(b64);
+        var arr = new Uint8Array(binary.length);
+        for (var j = 0; j < binary.length; j++) arr[j] = binary.charCodeAt(j);
+        var blob = new Blob([arr], {type: mime});
+        var ext = mime === 'image/png' ? 'png' : mime === 'image/gif' ? 'gif' : mime === 'image/webp' ? 'webp' : 'jpg';
+        var path = wallId + '/photo-' + i + '.' + ext;
+        var upRes = await fetch(SB_URL + '/storage/v1/object/walls/' + path, {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': mime },
+          body: blob
+        });
+        if (!upRes.ok) throw new Error('upload failed: ' + (await upRes.text()));
+        photoUrl = SB_URL + '/storage/v1/object/public/walls/' + path;
+      }
+      uploadedSources.push({ src: photoUrl, caption: caption });
+    }
+    // Save wall record
+    var dbRes = await fetch(SB_URL + '/rest/v1/walls', {
+      method: 'POST',
+      headers: {
+        'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY,
+        'Content-Type': 'application/json', 'Prefer': 'return=representation'
+      },
+      body: JSON.stringify({ id: wallId, sources: uploadedSources })
+    });
+    if (!dbRes.ok) throw new Error('db failed: ' + (await dbRes.text()));
+    var shareUrl = CANONICAL + '?wall=' + wallId;
+    if (navigator.share) {
+      await navigator.share({ title: 'my photodump', url: shareUrl });
+    } else {
+      await navigator.clipboard.writeText(shareUrl);
+      btn.textContent = 'link copied!';
+      setTimeout(function(){ btn.textContent = origText; btn.disabled = false; }, 2500);
+      return;
+    }
+  } catch(e) {
+    console.error(e);
+    btn.textContent = 'error :(';
+    setTimeout(function(){ btn.textContent = origText; btn.disabled = false; }, 2500);
+    return;
+  }
+  btn.textContent = origText;
+  btn.disabled = false;
 }
 function downloadPage() {
   document.getElementById('share-menu').classList.remove('open');
