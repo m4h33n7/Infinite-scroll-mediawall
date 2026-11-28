@@ -146,14 +146,17 @@ var userItems = [], bgColor = '#ffedbf', txtColor = '#2a2318', activeTab = 'phot
 function uid() { return 'u' + (++_id); }
 
 // ── Position ───────────────────────────────────────────────────────────────
-function hashStr(s) {
-  var h = 2166136261;
-  for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
-  return h;
-}
+function _posIdx = 0;
 function itemPos(id) {
-  var h = Math.abs(hashStr(id)), h2 = Math.abs(hashStr(id + '~'));
-  return { x: (h % 4200) - 2100, y: (h2 % 2800) - 1400, rot: ((h % 22) - 11) * 0.6, w: 180 + (h % 110) };
+  var i = _posIdx++;
+  var phi = Math.PI * (3 - Math.sqrt(5));
+  var r   = Math.sqrt(i + 0.5) * 380;
+  return {
+    x:   Math.cos(i * phi) * r,
+    y:   Math.sin(i * phi) * r * 0.72,
+    rot: ((i * 137) % 28) - 14,
+    w:   185 + ((i * 83) % 95)
+  };
 }
 
 // ── Render ─────────────────────────────────────────────────────────────────
