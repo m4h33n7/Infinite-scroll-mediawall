@@ -1,0 +1,12 @@
+{
+  "name": "just a photodump",
+  "short_name": "photodump",
+  "description": "an infinite canvas for your photos and moments",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#ffedbf",
+  "theme_color": "#ffedbf",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
