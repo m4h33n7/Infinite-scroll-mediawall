@@ -68,6 +68,11 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
 .btn-tab{background:none;border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:5px 14px;font-family:'Roboto Mono',monospace;font-size:9px;letter-spacing:.14em;text-transform:lowercase;cursor:pointer;color:var(--fg);opacity:.4;transition:all .15s}
 .btn-tab.active{opacity:1;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.4)}
 @media(max-width:600px){#controls{gap:7px;padding:7px 14px}.ctrl-btn{font-size:9px}.ctrl-sep{display:none}}
+
+.caption-list{max-height:260px;overflow-y:auto;margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.caption-row{display:flex;align-items:center;gap:10px}
+.caption-thumb{width:44px;height:36px;object-fit:cover;border-radius:3px;flex-shrink:0;opacity:.85}
+.caption-row input[type=text]{margin:0;flex:1}
 </style>
 </head>
 <body>
@@ -97,7 +102,8 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
     <p style="font-size:11px;opacity:.45;margin-bottom:16px;line-height:1.6;">select exactly 9 photos — they will replace the current wall</p>
     <label class="field">photos</label>
     <input type="file" id="file-input" accept="image/*" multiple onchange="onFilesChange(this)">
-    <div id="file-counter" style="font-size:11px;opacity:.45;margin-top:8px;margin-bottom:16px;">0 / 9 selected</div>
+    <div id="file-counter" style="font-size:11px;opacity:.45;margin-top:8px;">0 / 9 selected</div>
+    <div id="caption-list" class="caption-list" style="display:none"></div>
     <button class="btn-submit" id="btn-submit-add" onclick="addItem()" disabled style="opacity:.35;cursor:not-allowed;">replace wall</button>
   </div>
 </div>
@@ -145,12 +151,31 @@ function onFilesChange(input) {
   var count = input.files ? input.files.length : 0;
   var counter = document.getElementById('file-counter');
   var btn = document.getElementById('btn-submit-add');
+  var list = document.getElementById('caption-list');
   counter.textContent = count + ' / 9 selected';
   counter.style.color = count === 9 ? 'var(--fg)' : '';
   counter.style.opacity = count === 9 ? '0.8' : '0.45';
   if (count === 9) {
+    list.style.display = '';
+    list.innerHTML = '';
+    Array.from(input.files).forEach(function(file, i) {
+      var row = document.createElement('div');
+      row.className = 'caption-row';
+      var thumb = document.createElement('img');
+      thumb.className = 'caption-thumb';
+      thumb.src = URL.createObjectURL(file);
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.id = 'cap-' + i;
+      inp.placeholder = 'caption ' + (i + 1) + ' (optional)';
+      row.appendChild(thumb);
+      row.appendChild(inp);
+      list.appendChild(row);
+    });
     btn.disabled = false; btn.style.opacity = '1'; btn.style.cursor = 'pointer';
   } else {
+    list.style.display = 'none';
+    list.innerHTML = '';
     btn.disabled = true; btn.style.opacity = '0.35'; btn.style.cursor = 'not-allowed';
   }
 }
@@ -158,12 +183,16 @@ function addItem() {
   var fi = document.getElementById('file-input');
   if (!fi.files || fi.files.length !== 9) return;
   var files = Array.from(fi.files);
+  var captions = Array.from({length:9}, function(_, i) {
+    var el = document.getElementById('cap-' + i);
+    return el ? el.value.trim() : '';
+  });
   var results = new Array(9);
   var loaded = 0;
   files.forEach(function(file, i) {
     var r = new FileReader();
     r.onload = function(e) {
-      results[i] = { src: e.target.result, caption: '' };
+      results[i] = { src: e.target.result, caption: captions[i] };
       loaded++;
       if (loaded === 9) {
         for (var j = 0; j < 9; j++) SOURCES[j] = results[j];
@@ -171,6 +200,8 @@ function addItem() {
         if (grid) grid.onResize();
         fi.value = '';
         document.getElementById('file-counter').textContent = '0 / 9 selected';
+        document.getElementById('caption-list').style.display = 'none';
+        document.getElementById('caption-list').innerHTML = '';
         var btn = document.getElementById('btn-submit-add');
         btn.disabled = true; btn.style.opacity = '0.35'; btn.style.cursor = 'not-allowed';
         document.getElementById('add-modal').classList.remove('open');
