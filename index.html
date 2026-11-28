@@ -147,8 +147,8 @@ function uid() { return 'u' + (++_id); }
 
 // ── Position ───────────────────────────────────────────────────────────────
 function hashStr(s) {
-  var h = 0;
-  for (var i = 0; i < s.length; i++) h = Math.imul(31, h) + s.charCodeAt(i) | 0;
+  var h = 2166136261;
+  for (var i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   return h;
 }
 function itemPos(id) {
@@ -307,6 +307,18 @@ document.documentElement.style.setProperty('--bg', bgColor);
 document.documentElement.style.setProperty('--tc', txtColor);
 document.body.style.color = txtColor;
 DEFAULTS.forEach(renderItem);
+(function centerOnContent() {
+  var els = document.querySelectorAll('.item');
+  if (!els.length) return;
+  var sumX = 0, sumY = 0;
+  els.forEach(function(el) {
+    var m = el.style.transform.match(/translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/);
+    if (m) { sumX += parseFloat(m[1]); sumY += parseFloat(m[2]); }
+  });
+  ox = window.innerWidth / 2 - sumX / els.length;
+  oy = window.innerHeight / 2 - sumY / els.length;
+  setOff(ox, oy);
+})();
 </script>
 </body>
 </html>
