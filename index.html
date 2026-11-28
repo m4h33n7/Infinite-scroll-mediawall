@@ -165,6 +165,10 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 // If ?wall=<uuid> in URL, fetch that wall's sources from Supabase before grid init
 (function() {
   try {
+    if (new URLSearchParams(location.search).get('reset') !== null) {
+      localStorage.removeItem('photodump_sources');
+      history.replaceState(null, '', location.pathname);
+    }
     var saved = localStorage.getItem('photodump_sources');
     if (saved) {
       var parsed = JSON.parse(saved);
