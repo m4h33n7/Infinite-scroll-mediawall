@@ -590,7 +590,6 @@ window.addEventListener('load', async function() {
         var row = rows[0];
         for (var i = 0; i < 9; i++) SOURCES[i] = row.sources[i];
         SOURCES.length = 9;
-        try { localStorage.setItem('photodump_sources', JSON.stringify(SOURCES)); } catch(e) {}
         if (row.bg_color) { setBg(row.bg_color); try { document.getElementById('bg-pick').value = row.bg_color; } catch(e) {} }
         if (row.fg_color) { setFg(row.fg_color); try { document.getElementById('text-pick').value = row.fg_color; } catch(e) {} }
         if (row.bg_img) { document.documentElement.style.setProperty('--bg-img', 'url("' + row.bg_img + '")'); }
