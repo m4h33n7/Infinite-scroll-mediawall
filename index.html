@@ -102,9 +102,9 @@ input[type=file]{font-size:10px;opacity:.4;cursor:pointer;width:100%;margin-top:
   <div class="share-wrap">
     <button class="ctrl-btn" id="share-btn" onclick="toggleShareMenu(event)">↗ share</button>
     <div id="share-menu" class="share-menu">
-      <div class="menu-hint">link shares defaults only</div>
+      <button onclick="downloadPage()" style="font-weight:600;opacity:1">↓ save & share file</button>
+      <div class="menu-hint" style="padding:3px 12px 4px;border-top:1px solid rgba(255,255,255,.07);margin-top:3px">sends default wall only:</div>
       <button onclick="shareLink()">↗ share link</button>
-      <button onclick="downloadPage()">↓ save with photos</button>
     </div>
   </div>
 </div>
@@ -148,6 +148,19 @@ const DATA = [
 ];
 const ORIGINAL = { w: 1522, h: 1238 };
 const CANONICAL = 'https://m4h33n7.github.io/Infinite-scroll-mediawall/';
+
+(function() {
+  try {
+    var saved = localStorage.getItem('photodump_sources');
+    if (saved) {
+      var parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length === 9 && parsed[0] && parsed[0].src) {
+        for (var i = 0; i < 9; i++) SOURCES[i] = parsed[i];
+        SOURCES.length = 9;
+      }
+    }
+  } catch(e) {}
+})();
 
 var bgColor = '#0d0d0d', fgColor = '#e8e4da', grid = null;
 
@@ -227,6 +240,7 @@ function addItem() {
         for (var j = 0; j < 9; j++) SOURCES[j] = results[j];
         SOURCES.length = 9;
         if (grid) grid.onResize();
+        try { localStorage.setItem('photodump_sources', JSON.stringify(SOURCES)); } catch(e) {}
         fi.value = '';
         document.getElementById('file-counter').textContent = '0 / 9 selected';
         document.getElementById('caption-list').style.display = 'none';
