@@ -326,50 +326,42 @@ async function shareLink() {
     try { await navigator.clipboard.writeText(url); var o = btn.textContent; btn.textContent = 'copied!'; setTimeout(function(){ btn.textContent = o; }, 1800); } catch(e) {}
   }
 }
+function compressImage(src) {
+  return new Promise(function(resolve) {
+    if (!src || !src.startsWith('data:')) { resolve(src); return; }
+    var img = new Image();
+    img.onload = function() {
+      var maxW = 1200;
+      var w = Math.min(img.naturalWidth, maxW);
+      var h = Math.round(img.naturalHeight * w / img.naturalWidth);
+      var canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', 0.78));
+    };
+    img.onerror = function() { resolve(src); };
+    img.src = src;
+  });
+}
 async function createShareLink() {
   document.getElementById('share-menu').classList.remove('open');
   var btn = document.getElementById('share-btn');
   var origText = btn.textContent;
-  btn.textContent = 'uploading…';
   btn.disabled = true;
   try {
     var wallId = crypto.randomUUID();
-    var uploadedSources = [];
+    var compressed = [];
     for (var i = 0; i < SOURCES.length; i++) {
-      var src = SOURCES[i].src;
-      var caption = SOURCES[i].caption || '';
-      var photoUrl = src;
-      // Upload to storage if it's a local base64 image
-      if (src && src.startsWith('data:')) {
-        btn.textContent = 'uploading ' + (i+1) + '/9…';
-        var mime = src.split(';')[0].split(':')[1];
-        var b64 = src.split(',')[1];
-        var binary = atob(b64);
-        var arr = new Uint8Array(binary.length);
-        for (var j = 0; j < binary.length; j++) arr[j] = binary.charCodeAt(j);
-        var blob = new Blob([arr], {type: mime});
-        var ext = mime === 'image/png' ? 'png' : mime === 'image/gif' ? 'gif' : mime === 'image/webp' ? 'webp' : 'jpg';
-        var path = wallId + '/photo-' + i + '.' + ext;
-        var upRes = await fetch(SB_URL + '/storage/v1/object/walls/' + path, {
-          method: 'POST',
-          headers: { 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': mime, 'x-upsert': 'true' },
-          body: blob
-        });
-        if (!upRes.ok) throw new Error('upload failed: ' + (await upRes.text()));
-        photoUrl = SB_URL + '/storage/v1/object/public/walls/' + path;
-      }
-      uploadedSources.push({ src: photoUrl, caption: caption });
+      btn.textContent = 'saving ' + (i+1) + '/9…';
+      compressed.push({ src: await compressImage(SOURCES[i].src), caption: SOURCES[i].caption || '' });
     }
-    // Save wall record
+    btn.textContent = 'creating link…';
     var dbRes = await fetch(SB_URL + '/rest/v1/walls', {
       method: 'POST',
-      headers: {
-        'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY,
-        'Content-Type': 'application/json', 'Prefer': 'return=representation'
-      },
-      body: JSON.stringify({ id: wallId, sources: uploadedSources })
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+      body: JSON.stringify({ id: wallId, sources: compressed })
     });
-    if (!dbRes.ok) throw new Error('db failed: ' + (await dbRes.text()));
+    if (!dbRes.ok) throw new Error('db ' + dbRes.status + ': ' + (await dbRes.text()));
     var shareUrl = CANONICAL + '?wall=' + wallId;
     if (navigator.share) {
       await navigator.share({ title: 'my photodump', url: shareUrl });
@@ -380,9 +372,9 @@ async function createShareLink() {
       return;
     }
   } catch(e) {
-    console.error(e);
-    btn.textContent = 'failed';  console.error('Share link error:', e);
-    setTimeout(function(){ btn.textContent = origText; btn.disabled = false; }, 2500);
+    console.error('Share link error:', e);
+    btn.textContent = 'failed — see console';
+    setTimeout(function(){ btn.textContent = origText; btn.disabled = false; }, 3000);
     return;
   }
   btn.textContent = origText;
